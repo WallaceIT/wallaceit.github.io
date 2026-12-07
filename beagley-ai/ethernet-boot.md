@@ -1,6 +1,6 @@
 # Ethernet boot for the BeagleY-AI
 
-**Last update**: 2026-11-23
+**Last update**: 2026-12-07
 
 The BeagleY-AI board natively supports Ethernet boot at hardware level and resorts to it if an SD
 card is not present (after ~10 seconds).
@@ -19,36 +19,59 @@ everything that is needed:
   - a TFTP server able to serve the boot files;
   - a NFS server to host the root filsystem.
 
-> NOTE: NFS support is still untested!
-
 The only requirement is to have the static IP `10.0.0.1` assigned to the Ethernet interface that
 will be used to interface with the BeagleY-AI.
+
+### Building the container image
 
 The container image can be built starting from [these sources](am67a-ethboot.zip) with:
 
 ```sh
-docker build -t ethboot:am67a -f Dockerfile.ethboot .
+podman build -t ethboot:am67a -f Containerfile.ethboot .
 ```
 
-The container shall then be started in the directory that contains all the boot files
+### Running the container image
+
+The following instructions assume that rootless `podman` is used to create a container with
+the build image. Since DHCP and TFTP servers run on privileged (< 1024) network ports, their usage
+shall be allowed:
+
+```sh
+echo 67 | sudo tee /proc/sys/net/ipv4/ip_unprivileged_port_start
+```
+
+> This will allow unprvileged bind to *all* ports >= 67 !
+
+The container shall be started in the directory that contains all the boot files
 (`tiboot3.bin`, `tispl.bin`, `u-boot.img` and kernel artifacts); for a typical Yocto build, the
-deploy directory can be used. The start command for the container is the following:
+deploy directory can be used. For NFS rootfs support, a root filesystem shall be extracted in
+a `rootfs` directory in the same folder:
 
+```sh
+podman unshare mkdir -p rootfs
+podman unshare tar -xvf core-image-minimal-beagley-ai-ti.rootfs.tar.xz -C rootfs/
 ```
-docker run --rm -it -v $(pwd):/data --network host --cap-add DAC_READ_SEARCH ethboot:am67a
+
+> The usage of `podman unshare` is mandatory to maintain proper file ownership at device side
+  while remaining rootless at host side.
+
+The start command for the container is the following:
+
+```sh
+podman run --rm -it -v $(pwd):/data:Z --network host ethboot:am67a
 ```
 
 The container image also support PXE boot from U-Boot proper by placing the following file in the
 same directory containing the other boot artifacts (as `pxelinux.cfg/default`):
 
 ```
-default parts-pxe
+default initramfs+nfs
 timeout 30
 
-label parts-pxe
-    menu label Boot kernel+DTB+initramfs over TFTP
+label initramfs+nfs
+    menu label Boot kernel+DTB+initramfs over TFTP and mount NFS root
     kernel Image
     fdt k3-am67a-beagley-ai.dtb
-    initrd core-image-minimal-initramfs-beagley-ai-ti.cpio.gz
-    append console=ttyS2,115200n8 earlycon=ns16550a,mmio32,0x02800000 debugshell=3
+    initrd core-image-initramfs-boot-beagley-ai-ti.cpio.gz
+    append earlycon=ns16550a,mmio32,0x02800000 console=ttyS2,115200n8 ip=dhcp root=/dev/nfs nfsroot=10.0.0.1:/data/rootfs,vers=3,tcp,nolock,port=2049,mountport=2049 init_fatal_sh=true
 ```
