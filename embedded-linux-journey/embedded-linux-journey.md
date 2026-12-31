@@ -2,7 +2,7 @@
 
 > **WARNING**: this is a Work In Progress! The content is subject to change with no notice.
 
-**Last update**: 2026-06-10
+**Last update**: 2026-12-31
 
 ## Introduction
 
@@ -1024,6 +1024,7 @@ Summarizing the data seen above, the following table can be derived:
 | --------------------- | --------------- | ------------- | ----------- | ----------------- |
 | Cortex-M33 firmware   | 0x201E0000      | 0x2021E000    | CM33 TCM    | -                 |
 | Cortex-M33 rsc table  | 0x2021E000      | 0x2021F000    | CM33 TCM    | -                 |
+| ROM code reserved mem | 0x2021F000      | 0x20220000    | CM33 TCM    | -                 |
 | U-Boot SPL            | 0x2049A000      | 0x204E0000    | OCRAM       | Startup only      |
 | TF-A                  | 0x204E0000      | N/A           | OCRAM       | -                 |
 | DRAM stash area       | 0x2051c000      | 0x20520000    | OCRAM       | -                 |
